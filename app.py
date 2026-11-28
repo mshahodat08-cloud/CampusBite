@@ -465,7 +465,13 @@ def staff_dashboard_content():
     menu=menu_for_view()
     logs=db().execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 15").fetchall()
     counts=slot_counts()
+    con=db()
+    inventory={r['item_id']:dict(r) for r in con.execute('SELECT * FROM inventory')}
+    requests=[dict(r) for r in con.execute('SELECT * FROM product_requests ORDER BY id DESC LIMIT 50')]
+    timer_rows=order_timer_rows(con)
+    metrics=analytics_numbers(con) if g.staff['role']=='manager' else None
     return render_template("staff_dashboard.html",orders=orders,menu=menu,logs=logs,counts=counts,
+                           inventory=inventory,product_requests=requests,timer_rows=timer_rows,analytics=metrics,
                            slots=SLOT_TIMES,capacity=SLOT_CAPACITY,csrf=session["csrf_token"],staff=g.staff, categories=[r[0] for r in db().execute("SELECT name FROM categories")], feedback=db().execute("SELECT * FROM feedback ORDER BY id DESC LIMIT 50").fetchall())
 
 @app.post("/staff/order/<int:order_id>/status")
