@@ -488,19 +488,29 @@ def staff_update_order(order_id):
     con.commit()
     audit("order_status",f"{row['order_code']} -> {status}")
     flash(f"{row['order_code']} updated.","success")
-    return redirect(url_for("staff_dashboard")+"#orders")
+    return redirect('/staff#orders')
 
 @app.post('/staff/menu/<int:item_id>')
 @staff_required('staff')
 def staff_update_menu(item_id):
-    db().execute('UPDATE menu_state SET available=? WHERE item_id=?',(int(request.form.get('available')=='1'),item_id)); audit('availability',str(item_id)); return redirect('/staff#menu-admin')
+    con=db()
+    if not con.execute('SELECT 1 FROM menu_state WHERE item_id=?',(item_id,)).fetchone(): abort(404)
+    available=int(request.form.get('available')=='1')
+    con.execute('UPDATE menu_state SET available=? WHERE item_id=?',(available,item_id))
+    audit('availability',f'item {item_id}: '+('available' if available else 'sold out'))
+    flash('Availability saved successfully.','success')
+    return redirect('/staff#menu-admin')
 
 @app.post('/manager/category')
 @staff_required('manager')
 def category_add():
     name=request.form.get('name','').strip()[:60]
     if not name: abort(400)
-    db().execute('INSERT OR IGNORE INTO categories VALUES (?)',(name,)); audit('category',name); return redirect('/staff#menu-admin')
+    con=db()
+    con.execute('INSERT OR IGNORE INTO categories VALUES (?)',(name,))
+    audit('category',name)
+    flash('Category saved. Select it in the product editor.','success')
+    return redirect('/manager#menu-admin')
 
 @app.post('/manager/product/<int:item_id>')
 @staff_required('manager')
@@ -520,7 +530,13 @@ def product_save(item_id):
     item_id=item_id or con.execute('SELECT COALESCE(MAX(id),0)+1 FROM products').fetchone()[0]
     item.update(id=item_id,name=name,category=cat,price=price,time=minutes,kcal=kcal,protein=protein,description=f.get('description','')[:500],ingredients=f.get('ingredients','')[:500],allergens=[x.strip() for x in f.get('allergens','').split(',') if x.strip()],image=image)
     con.execute('INSERT OR REPLACE INTO products VALUES (?,?)',(item_id,json.dumps(item)))
-    con.execute('INSERT INTO menu_state VALUES (?,?,?) ON CONFLICT(item_id) DO UPDATE SET price=excluded.price',(item_id,0,price)); audit('product',name); return redirect('/staff#menu-admin')
+    # Do not silently mark an edited product as unavailable.
+    con.execute('INSERT INTO menu_state(item_id,available,price) VALUES (?,?,?) '
+                'ON CONFLICT(item_id) DO UPDATE SET price=excluded.price',
+                (item_id,1,price))
+    audit('product',f'{item_id}: {name}; price {price}')
+    flash(f'{name} saved successfully.','success')
+    return redirect('/manager#menu-admin')
 
 @app.post('/feedback')
 def feedback_add():
@@ -722,6 +738,7 @@ def payment_confirm(oid):
         message=(f'{row["order_code"]} · Payment received at the counter.' if state=='paid' else f'{row["order_code"]} · Canteen credit approved for this demo order.')
         notify_student(con,row['student_id'],'payment',title,message)
     audit('payment',f'{oid}: {state}; {ref}')
+    flash('Payment status updated.','success')
     return redirect('/staff#orders')
 
 
