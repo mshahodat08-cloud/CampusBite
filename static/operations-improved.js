@@ -19,3 +19,64 @@ document.addEventListener('DOMContentLoaded',function(){
  const buttons=[...document.querySelectorAll('.ops-save')];
  buttons.forEach(btn=>{btn.addEventListener('click',function(){const form=this.form;if(form&&form.checkValidity())this.textContent='Saving…';});});
 });
+
+// Staff-only alert stream and live preparation timer; no browser push permission.
+document.addEventListener('DOMContentLoaded',()=>{
+  if(!document.getElementById('new-alerts'))return;
+  const status=document.getElementById('new-order-alert-count');
+  const enable=document.getElementById('enable-order-alerts');
+  const timers=document.getElementById('ops-timer-grid');
+  let latest=null,beep=false,audioCtx=null;
+  enable?.addEventListener('click',()=>{
+    beep=!beep;enable.textContent=beep?'Sound alerts ON':'Enable sound alerts';
+    if(beep && (window.AudioContext||window.webkitAudioContext)){
+      audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+      audioCtx.resume().catch(()=>{});
+    }
+  });
+  function sound(){
+    if(!beep||!audioCtx)return;
+    const oscillator=audioCtx.createOscillator(),gain=audioCtx.createGain();
+    oscillator.type='sine';oscillator.frequency.value=760;
+    gain.gain.setValueAtTime(.08,audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18);
+    oscillator.connect(gain).connect(audioCtx.destination);
+    oscillator.start();oscillator.stop(audioCtx.currentTime+.18);
+  }
+  async function pollOrders(){
+    try{
+      const q=latest===null?'0':String(latest);
+      const response=await fetch('/staff/api/order-alerts?after='+encodeURIComponent(q),{cache:'no-store'});
+      if(!response.ok)return;
+      const data=await response.json();
+      if(latest!==null && data.orders.length){
+        const n=data.orders.length;
+        status.textContent=n+' new order'+(n>1?'s':'')+' received! Refresh the order queue to act on them.';
+        sound();
+      }else if(latest===null){
+        status.textContent='Alerts active · New orders checked every 10 seconds.';
+      }
+      latest=Math.max(latest||0,data.latest_id||0);
+    }catch(err){status.textContent='Cannot check orders. Check connection and reload.';}
+  }
+  function node(tag,value){const el=document.createElement(tag);el.textContent=String(value);return el;}
+  async function pollTimers(){
+    if(!timers)return;
+    try{
+      const response=await fetch('/staff/api/preparation',{cache:'no-store'});
+      if(!response.ok)return;
+      const data=await response.json();timers.replaceChildren();
+      if(!data.orders.length){timers.append(node('p','No active orders.'));return;}
+      data.orders.forEach(o=>{
+        const card=document.createElement('article');card.className='ops-mini-card';
+        card.append(node('strong',o.code),node('span',o.status),
+          node('b',o.elapsed_minutes===null?'Not started':o.elapsed_minutes+' min'));
+        if(o.late){const late=node('span','Over 15 min');late.className='ops-alert';card.append(late);}
+        timers.append(card);
+      });
+    }catch(err){}
+  }
+  pollOrders();pollTimers();
+  window.setInterval(()=>{if(!document.hidden)pollOrders()},10000);
+  window.setInterval(()=>{if(!document.hidden)pollTimers()},15000);
+});
