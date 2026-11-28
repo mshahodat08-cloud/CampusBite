@@ -85,3 +85,35 @@ def test_student_cancel_received_only(project):
     with module.app.app_context():
         assert module.db().execute('SELECT status FROM orders WHERE id=?',(oid,)).fetchone()['status']=='Cancelled'
     assert client.post(f'/account/orders/{oid}/cancel',data={'csrf_token':csrf}).status_code==409
+
+
+def test_profile_renders_after_order_creation(project):
+    """Regression: order item lists must not resolve dict.items on the Jinja template."""
+    module, client = project
+    csrf = token(client)
+    response = client.post('/student/auth', data={
+        'csrf_token': csrf, 'username': 'profile_orders_student',
+        'password': 'a-long-test-passphrase', 'mode': 'register',
+        'university_id': 'AUT-QA-2026-001', 'first_name': 'Test',
+        'last_name': 'Student', 'faculty': 'School of Computing',
+        'section': 'SE-01', 'phone': '+998901234567',
+        'study_year': '2', 'confirm_password': 'a-long-test-passphrase'
+    })
+    assert response.status_code == 303
+    with client.session_transaction() as sess:
+        sid = sess['student_id']
+    with module.app.app_context():
+        con = module.db()
+        con.execute(
+            'INSERT INTO orders (order_code,lookup_hash,customer_name,pickup_slot,'
+            'items_json,total,status,payment_mode,created_at,student_id) '
+            'VALUES (?,?,?,?,?,?,?,?,?,?)',
+            ('CB-QA-PROFILE', 'qa-hash', 'Test Student', '2027-01-01 12:00–12:10',
+             '[{"id":1,"qty":2,"name":"Plov"}]', 40000, 'Received',
+             'counter', '2026-11-28T00:00:00', sid)
+        )
+        con.commit()
+    result = client.get('/account')
+    assert result.status_code == 200
+    assert b'Plov' in result.data
+    assert b'CB-QA-PROFILE' in result.data
