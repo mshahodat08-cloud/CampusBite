@@ -203,6 +203,20 @@ def register_operations(app, db, staff_required, audit):
         flash('Request '+new_status+'. Approved items start unavailable until published.','success')
         return redirect('/manager#product-requests')
 
+    @app.post('/manager/product/<int:item_id>/publish')
+    @staff_required('manager')
+    def ops_publish_product(item_id):
+        con=db()
+        row=con.execute('SELECT id FROM products WHERE id=?',(item_id,)).fetchone()
+        if not row: abort(404)
+        stock=con.execute('SELECT quantity FROM inventory WHERE item_id=?',(item_id,)).fetchone()
+        if stock is not None and stock['quantity']==0:
+            abort(409,description='Cannot publish an item with zero tracked inventory.')
+        con.execute('UPDATE menu_state SET available=1 WHERE item_id=?',(item_id,))
+        audit('product_publish',f'item {item_id}')
+        flash('Product is now available in the student menu.','success')
+        return redirect('/manager#menu-admin')
+
     @app.get('/manager/analytics')
     @staff_required('manager')
     def ops_analytics():
