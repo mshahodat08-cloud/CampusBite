@@ -80,3 +80,37 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.setInterval(()=>{if(!document.hidden)pollOrders()},10000);
   window.setInterval(()=>{if(!document.hidden)pollTimers()},15000);
 });
+
+// Optional browser camera scanning for pickup QR, with manual entry fallback.
+document.addEventListener('DOMContentLoaded',()=>{
+ document.querySelectorAll('.scan-pickup-qr').forEach(button=>button.addEventListener('click',async()=>{
+  const field=button.closest('form')?.querySelector('[name="pickup_code"]');
+  if(!field)return;
+  if(!('BarcodeDetector' in window)||!navigator.mediaDevices?.getUserMedia){
+   field.focus();alert('Camera scanning is unavailable in this browser. Decode the QR using a device scanner and paste the resulting token here.');return;
+  }
+  const modal=document.createElement('dialog');modal.className='ops-scanner-dialog';
+  const title=document.createElement('h3');title.textContent='Scan student pickup QR';
+  const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.muted=true;
+  const info=document.createElement('p');info.textContent='Point camera at the student QR. The pickup is not confirmed until you press Save status.';
+  const close=document.createElement('button');close.type='button';close.textContent='Cancel';
+  modal.append(title,video,info,close);document.body.append(modal);
+  let stream=null,active=true;
+  function end(){active=false;stream?.getTracks().forEach(t=>t.stop());modal.close();modal.remove();}
+  close.addEventListener('click',end);modal.addEventListener('cancel',e=>{e.preventDefault();end()});
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+   video.srcObject=stream;modal.showModal();
+   const detector=new BarcodeDetector({formats:['qr_code']});
+   async function frame(){
+    if(!active)return;
+    try{
+      const detected=await detector.detect(video);
+      if(detected.length){field.value=detected[0].rawValue;end();field.focus();return;}
+    }catch(_){}
+    if(active)setTimeout(frame,250);
+   }
+   frame();
+  }catch(_){end();field.focus();alert('Camera could not start. You can paste the QR token or use the private lookup code.');}
+ }));
+});
