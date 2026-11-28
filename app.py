@@ -11,6 +11,7 @@ from functools import wraps
 from flask import Flask, g, render_template, request, jsonify, session, redirect, url_for, abort, flash, Response
 from werkzeug.security import generate_password_hash, check_password_hash
 from operations_features import init_operations_db, register_operations, stock_check_and_reserve, restock_cancelled_order, analytics_numbers, order_timer_rows
+from student_features import init_student_features_db, register_student_features, verify_signed_pickup, maybe_create_reminders, estimate_wait
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "campusbite.db"))
@@ -183,6 +184,7 @@ def init_db():
         con.execute("CREATE INDEX IF NOT EXISTS idx_orders_slot_status ON orders(pickup_slot,status)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_orders_student ON orders(student_id)")
         init_operations_db(con)
+        init_student_features_db(con)
         con.execute("CREATE INDEX IF NOT EXISTS idx_events_order ON events(order_id,at)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_rate_key_ts ON rate_limits(key,ts)")
         con.commit()
@@ -482,14 +484,17 @@ def staff_update_order(order_id):
     if status not in allowed: abort(400)
     con=db()
     con.execute("BEGIN IMMEDIATE")
-    row=con.execute("SELECT order_code,status,lookup_hash,payment_state,payment_mode FROM orders WHERE id=?",(order_id,)).fetchone()
+    row=con.execute("SELECT id,order_code,status,lookup_hash,payment_state,payment_mode,student_id FROM orders WHERE id=?",(order_id,)).fetchone()
     if not row: abort(404)
     transitions={"Received":{"Preparing","Cancelled"},"Preparing":{"Ready","Cancelled"},"Ready":{"Collected"}}
     if status not in transitions.get(row["status"],set()): abort(400, description="Invalid order transition")
     if status=='Collected':
         if row['payment_state'] not in ('demo_paid','paid','credit_approved'): abort(400,description='Payment or credit approval required before pickup')
         import hashlib
-        if not secrets.compare_digest(row['lookup_hash'],hashlib.sha256(request.form.get('pickup_code','').encode()).hexdigest()): abort(400,description='Incorrect pickup code')
+        presented=request.form.get('pickup_code','').strip()
+        matching_lookup=secrets.compare_digest(row['lookup_hash'],hashlib.sha256(presented.encode()).hexdigest())
+        matching_qr=verify_signed_pickup(app,presented,row)
+        if not (matching_lookup or matching_qr): abort(400,description='Incorrect or expired pickup code')
     cur=con.execute("UPDATE orders SET status=? WHERE id=? AND status=?",(status,order_id,row["status"]))
     if cur.rowcount!=1: abort(409)
     con.execute("INSERT INTO events VALUES (?,?,?)",(order_id,status,datetime.utcnow().isoformat()))
@@ -687,8 +692,12 @@ def account():
         r['product_name']=json.loads(r.pop('data'))['name']
     paid=sum(o['total'] for o in orders if o['payment_state'] in ('demo_paid','paid') and o['status']!='Cancelled')
     debt=sum(o['total'] for o in orders if o['payment_state']=='credit_approved' and o['status']!='Cancelled')
+    maybe_create_reminders(con,sid,notify_student)
     recent_notifications=[dict(n) for n in con.execute('SELECT kind,title,message,created_at,read_at FROM student_notifications WHERE student_id=? ORDER BY id DESC LIMIT 30',(sid,))]
-    return render_template('account.html',auth=False,csrf=session['csrf_token'],orders=orders,notifications=recent_notifications,
+    help_tickets=[dict(x) for x in con.execute('SELECT h.*,o.order_code FROM order_help h JOIN orders o ON o.id=h.order_id WHERE h.student_id=? ORDER BY h.id DESC LIMIT 50',(sid,))]
+    for o in orders:
+        o['estimate_minutes']=estimate_wait(con,o,menu_for_view())
+    return render_template('account.html',auth=False,csrf=session['csrf_token'],orders=orders,notifications=recent_notifications,help_tickets=help_tickets,
             menu=[m for m in menu_for_view() if m['id'] in fav], debt=debt, paid=paid,
             student_profile=dict(student), reviews=reviews,
             completed=sum(o['status']=='Collected' for o in orders))
@@ -804,6 +813,7 @@ def change_student_password():
 def my_order_list():
     sid=session.get('student_id')
     if not sid: return jsonify(error='Please sign in.'),401
+    maybe_create_reminders(db(),sid,notify_student)
     rows=db().execute('''SELECT order_code,pickup_slot,total,status,payment_mode,payment_state,created_at
                          FROM orders WHERE student_id=? ORDER BY id DESC LIMIT 50''',(sid,)).fetchall()
     response=jsonify(orders=[dict(r) for r in rows])
@@ -875,6 +885,7 @@ def conflict(e): return render_template("error.html",code=409,message=getattr(e,
 def too_many(e): return render_template("error.html",code=429,message="Too many requests. Please wait before trying again."),429
 
 register_operations(app,db,staff_required,audit)
+register_student_features(app,db,staff_required,audit,menu_for_view,notify_student)
 
 with app.app_context():
     init_db()
