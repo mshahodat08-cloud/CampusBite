@@ -33,3 +33,23 @@
 .ops-section td .order-id{white-space:nowrap}
 @media(max-width:900px){.ops-main{padding:20px 14px}.ops-toolbar label{flex:1 1 180px}.ops-section .product-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
 @media(max-width:520px){.ops-section .product-grid{grid-template-columns:1fr}.ops-toolbar{align-items:stretch}.ops-toolbar label{min-width:100%}.ops-toolbar button{width:100%}}
+
+/* AUT kitchen feature additions — isolated to operations pages */
+.ops-stock-grid,.ops-request-list,.ops-timer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:13px;margin-top:18px}
+.ops-mini-card{background:#fff;border:1px solid #e9e2df;border-radius:15px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ops-mini-card strong{overflow-wrap:anywhere}.ops-mini-card p{margin:0;color:#65716b}
+.ops-mini-card label,.ops-suggest-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:750}
+.ops-mini-card input,.ops-suggest-form input,.ops-suggest-form textarea,.ops-suggest-form select,.ops-review-form input{padding:10px;border-radius:9px;border:1px solid #d7d5d0;min-width:0;max-width:100%;background:#fff}
+.ops-mini-card button,.ops-suggest-form button{border-radius:9px;padding:10px;border:0}
+.ops-alert{color:#8b183c;background:#fff0f1;padding:6px 9px;border-radius:9px;font-weight:800}
+.ops-neutral{color:#60716b;background:#edf2ef;padding:6px 9px;border-radius:9px}
+.ops-state{color:#800638;font-size:12px;font-weight:800}
+.ops-suggest-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px;background:#fff;border:1px solid #e7dfdc;padding:17px;border-radius:16px}
+.ops-suggest-form button{align-self:end}
+.ops-review-form{display:flex;gap:10px;flex-wrap:wrap}
+.ops-review-form button{border-radius:9px;padding:9px 13px}
+.ops-analytics-link{display:inline-block;padding:13px 17px;background:#073936;color:#fff;border-radius:10px;margin-top:15px;font-weight:800}
+#enable-order-alerts{padding:10px 15px;border:1px solid #800638;border-radius:10px;background:#800638;color:#fff;font-weight:700}
+.ops-mini-card>b{font-size:21px;color:#800638}
+[hidden]{display:none!important}
+@media(max-width:700px){.ops-stock-grid,.ops-request-list,.ops-timer-grid{grid-template-columns:1fr}.ops-suggest-form{grid-template-columns:1fr}}
