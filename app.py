@@ -510,6 +510,10 @@ def staff_update_menu(item_id):
     con=db()
     if not con.execute('SELECT 1 FROM menu_state WHERE item_id=?',(item_id,)).fetchone(): abort(404)
     available=int(request.form.get('available')=='1')
+    if available:
+        tracked=con.execute('SELECT quantity FROM inventory WHERE item_id=?',(item_id,)).fetchone()
+        if tracked is not None and tracked['quantity']==0:
+            abort(409,description='This item has zero tracked stock. Add stock first.')
     con.execute('UPDATE menu_state SET available=? WHERE item_id=?',(available,item_id))
     audit('availability',f'item {item_id}: '+('available' if available else 'sold out'))
     flash('Availability saved successfully.','success')
