@@ -59,7 +59,7 @@ def test_full_order_to_payment_to_pickup_and_notifications(project):
     # Staff moves order Received -> Preparing -> Ready.
     signin_staff(staff,'staff','qa_staff','qa-staff-password-123')
     csrf_staff=token(staff)
-    assert staff.get('/staff').status_code==200
+    # A real order with items must render in the staff dashboard without a 500.\n    assert staff.get('/staff').status_code==200\n    assert b'Plov' in staff.get('/staff').data
     assert staff.get('/manager').status_code==403
     for status in ('Preparing','Ready'):
         res=staff.post(f'/staff/order/{oid}/status',data={'csrf_token':csrf_staff,'status':status})
