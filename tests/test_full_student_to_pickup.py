@@ -40,7 +40,10 @@ def test_full_order_to_payment_to_pickup_and_notifications(project):
     order=placed.get_json()
     assert order['total']==56000 and order['payment_state']=='pending'
     code,lookup=order['order_code'],order['lookup_code']
-    # A malformed short lookup is rejected before checking order ownership.\n    assert student.get(f'/api/orders/{code}?lookup=wrong').status_code==400\n    # A well-formed but incorrect lookup must not disclose the order.\n    assert student.get(f'/api/orders/{code}?lookup=wrong-lookup-123').status_code==404
+    # A malformed short lookup is rejected before checking order ownership.
+    assert student.get(f'/api/orders/{code}?lookup=wrong').status_code==400
+    # A well-formed but incorrect lookup must not disclose the order.
+    assert student.get(f'/api/orders/{code}?lookup=wrong-lookup-123').status_code==404
     tracked=student.get(f'/api/orders/{code}?lookup={lookup}').get_json()
     assert tracked['status']=='Received' and tracked['payment_state']=='pending'
     with module.app.app_context():
@@ -59,7 +62,9 @@ def test_full_order_to_payment_to_pickup_and_notifications(project):
     # Staff moves order Received -> Preparing -> Ready.
     signin_staff(staff,'staff','qa_staff','qa-staff-password-123')
     csrf_staff=token(staff)
-    # A real order with items must render in the staff dashboard without a 500.\n    assert staff.get('/staff').status_code==200\n    assert b'Plov' in staff.get('/staff').data
+    # A real order with items must render in the staff dashboard without a 500.
+    assert staff.get('/staff').status_code==200
+    assert b'Plov' in staff.get('/staff').data
     assert staff.get('/manager').status_code==403
     for status in ('Preparing','Ready'):
         res=staff.post(f'/staff/order/{oid}/status',data={'csrf_token':csrf_staff,'status':status})
