@@ -70,6 +70,9 @@ def test_inventory_reserves_units_and_rejects_stockout(project):
         assert con.execute('SELECT available FROM menu_state WHERE item_id=1').fetchone()[0]==0
     repeat=order()
     assert repeat.status_code==409
+    # Staff cannot show a zero-stock product as available.
+    blocked=staff.post('/staff/menu/1',data={'csrf_token':csrf_staff,'available':'1'})
+    assert blocked.status_code==409
     assert staff.get('/staff/api/inventory').get_json()['items'][0]['quantity']==0
 
 
