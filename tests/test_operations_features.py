@@ -101,7 +101,7 @@ def test_staff_request_requires_manager_approval_then_manual_publish(project):
     cs=signin(module,staff,'staff','qa_ops_staff_suggest')
     cm=signin(module,manager,'manager','qa_ops_manager_approve')
     res=staff.post('/staff/product-request',data={'csrf_token':cs,'name':'Autumn Soup',
-        'category':'Soups','suggested_price':'18000','description':'Pumpkin soup',
+        'category':'Main courses','suggested_price':'18000','description':'Pumpkin soup',
         'image':'/static/images/plov.webp'})
     assert res.status_code in (302,303)
     with module.app.app_context():
