@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 from flask import Flask, g, render_template, request, jsonify, session, redirect, url_for, abort, flash, Response
 from werkzeug.security import generate_password_hash, check_password_hash
+from operations_features import init_operations_db, register_operations, stock_check_and_reserve, restock_cancelled_order, analytics_numbers, order_timer_rows
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "campusbite.db"))
@@ -181,6 +182,7 @@ def init_db():
                         (item["id"], int(item["available"]), item["price"]))
         con.execute("CREATE INDEX IF NOT EXISTS idx_orders_slot_status ON orders(pickup_slot,status)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_orders_student ON orders(student_id)")
+        init_operations_db(con)
         con.execute("CREATE INDEX IF NOT EXISTS idx_events_order ON events(order_id,at)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_rate_key_ts ON rate_limits(key,ts)")
         con.commit()
@@ -367,6 +369,9 @@ def create_order():
     if count >= SLOT_CAPACITY:
         con.rollback()
         return jsonify(error="This pickup slot is full. Please choose another time."),409
+    if not stock_check_and_reserve(con, clean):
+        con.rollback()
+        return jsonify(error='Insufficient stock for one or more selected meals.'),409
     code="CB-"+secrets.token_hex(3).upper()
     lookup=secrets.token_urlsafe(8)
     import hashlib, json
@@ -482,6 +487,9 @@ def staff_update_order(order_id):
     cur=con.execute("UPDATE orders SET status=? WHERE id=? AND status=?",(status,order_id,row["status"]))
     if cur.rowcount!=1: abort(409)
     con.execute("INSERT INTO events VALUES (?,?,?)",(order_id,status,datetime.utcnow().isoformat()))
+    if status=='Cancelled':
+        details=con.execute('SELECT items_json FROM orders WHERE id=?',(order_id,)).fetchone()
+        restock_cancelled_order(con,json.loads(details['items_json']))
     owner=con.execute('SELECT student_id FROM orders WHERE id=?',(order_id,)).fetchone()
     titles={'Preparing':'Your meal is being prepared','Ready':'Your order is ready for pickup','Collected':'Order collected','Cancelled':'Order cancelled'}
     notify_student(con,owner['student_id'] if owner else None,'order',titles.get(status,status),f"{row['order_code']} · {status}")
@@ -682,11 +690,12 @@ def cancel_student_order(order_id):
     if not sid: abort(403)
     con=db()
     con.execute('BEGIN IMMEDIATE')
-    row=con.execute('SELECT status,payment_state,order_code FROM orders WHERE id=? AND student_id=?',
+    row=con.execute('SELECT status,payment_state,order_code,items_json FROM orders WHERE id=? AND student_id=?',
                     (order_id,sid)).fetchone()
     if not row: abort(404)
     if row['status']!='Received':
         abort(409,description='Kitchen preparation already started or order was closed.')
+    restock_cancelled_order(con,json.loads(row['items_json']))
     # No automatic refund exists in demo mode. Log the cancellation for staff reconciliation.
     con.execute("UPDATE orders SET status='Cancelled' WHERE id=? AND student_id=? AND status='Received'",(order_id,sid))
     con.execute('INSERT INTO events VALUES (?,?,?)',(order_id,'Cancelled',datetime.utcnow().isoformat()))
@@ -854,6 +863,8 @@ def not_found(e): return render_template("error.html",code=404,message="The page
 def conflict(e): return render_template("error.html",code=409,message=getattr(e,"description","This action is no longer possible.")),409
 @app.errorhandler(429)
 def too_many(e): return render_template("error.html",code=429,message="Too many requests. Please wait before trying again."),429
+
+register_operations(app,db,staff_required,audit)
 
 with app.app_context():
     init_db()
