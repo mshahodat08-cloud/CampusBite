@@ -130,15 +130,29 @@ def init_db():
         con.execute("""CREATE TABLE IF NOT EXISTS rate_limits (
             key TEXT NOT NULL, ts REAL NOT NULL)""")
         con.commit()
-        # Create the first manager only when credentials are explicitly supplied.
-        username = os.environ.get("STAFF_USERNAME")
-        password = os.environ.get("STAFF_PASSWORD")
-        if username and password and len(password) >= 12:
-            exists = con.execute("SELECT id FROM staff WHERE username=?", (username,)).fetchone()
-            if not exists:
+        # Provision demo roles only when distinct credentials are explicitly configured.
+        # Passwords are hashed; existing accounts are NOT overwritten on restart.
+        bootstrap_accounts = [
+            ("manager", os.environ.get("STAFF_USERNAME"), os.environ.get("STAFF_PASSWORD")),
+            ("staff", os.environ.get("KITCHEN_STAFF_USERNAME"), os.environ.get("KITCHEN_STAFF_PASSWORD")),
+        ]
+        used_names = [name.strip() for _, name, password in bootstrap_accounts
+                      if name and password and len(password) >= 12]
+        if len(used_names) != len(set(used_names)):
+            raise RuntimeError("Manager and kitchen Staff usernames must be different.")
+        for role, name, password in bootstrap_accounts:
+            if not name or not password:
+                continue
+            name = name.strip()
+            if len(password) < 12 or not 3 <= len(name) <= 80:
+                raise RuntimeError(f"Invalid {role} bootstrap credentials: username length 3-80 and password length 12+ required.")
+            row = con.execute("SELECT role FROM staff WHERE username=?", (name,)).fetchone()
+            if row and row[0] != role:
+                raise RuntimeError("An existing user has this username with a different role.")
+            if not row:
                 con.execute("INSERT INTO staff(username,password_hash,role) VALUES(?,?,?)",
-                            (username, generate_password_hash(password), "manager"))
-                con.commit()
+                            (name, generate_password_hash(password), role))
+        con.commit()
         con.execute("CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
         con.execute("CREATE TABLE IF NOT EXISTS categories (name TEXT PRIMARY KEY)")
         con.execute("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, rating INTEGER, message TEXT, created_at TEXT)")
