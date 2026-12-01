@@ -1,0 +1,55 @@
+/* Operations-only enhancements. Student-facing design is unchanged. */
+.ops-body{background:#f7f5f2}
+.ops-main{max-width:1700px}
+.ops-title{align-items:center}
+.ops-section{border-radius:20px}
+.ops-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:14px;margin:15px 0 22px}
+.ops-toolbar label{font-size:12px;font-weight:750;display:flex;flex-direction:column;gap:7px;min-width:180px}
+.ops-toolbar input,.ops-toolbar select{min-height:42px;background:white;border:1px solid #d9d8d6;border-radius:10px;padding:10px 12px;color:#1e2c29}
+.ops-toolbar button{background:#073936;color:white;padding:11px 16px;border:0;border-radius:10px;font-weight:750}
+.ops-section .table-wrap{overflow-x:auto}
+.ops-section table{min-width:970px}
+.ops-section td{vertical-align:top}
+.ops-section .status-form,.ops-section td form{display:flex;flex-direction:column;gap:7px;min-width:140px}
+.ops-section .status-form input,.ops-section .status-form select,.ops-section td form input{border:1px solid #dedfda;border-radius:9px;min-height:36px;padding:7px 9px;max-width:230px}
+.ops-section .status-form button,.ops-section td form button{background:#800638;color:white;border:0;border-radius:9px;min-height:35px;padding:7px 10px;font-weight:750;white-space:nowrap}
+.ops-section .status-form button:disabled{opacity:.4;cursor:not-allowed}
+.ops-section .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:16px}
+.ops-section .product-form{background:#fff;border:1px solid #e5e1dd;border-radius:18px;padding:16px;box-shadow:0 7px 18px rgba(30,40,35,.04);display:flex;flex-direction:column;gap:12px;min-width:0}
+.ops-section .product-form>img{width:100%;height:134px;object-fit:cover;border-radius:12px;background:#eee9e4}
+.ops-section .product-form>h3{font-size:17px;line-height:1.3;margin:0}
+.ops-section .product-form>p{margin:0;color:#61736e}
+.ops-section .product-form label{display:block;font-size:12px;font-weight:750}
+.ops-section .product-form label input:not([type=checkbox]),.ops-section .product-form label select,.ops-section .product-form textarea{width:100%;min-width:0;max-width:100%;margin-top:5px;padding:9px 10px;background:#fff;border:1px solid #d9ded9;border-radius:9px}
+.ops-section .product-form textarea{min-height:64px;resize:vertical}
+.ops-section .product-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;font-size:14px}
+.ops-section .product-form input[type=checkbox]{width:20px;height:20px;accent-color:#800638}
+.ops-editor{width:100%;border-top:1px solid #eee8e5;padding-top:12px}
+.ops-editor>summary{cursor:pointer;font-weight:800;color:#800638;display:flex;justify-content:space-between}
+.ops-edit-fields{display:flex;flex-direction:column;gap:11px;padding-top:12px}
+.ops-save{background:#800638!important;color:white!important;border:0!important;border-radius:10px!important;padding:11px 16px!important;font-weight:800!important}
+.ops-section .product-form>button.ops-save{margin-top:auto}
+.ops-body .flash{margin:8px 0;border-radius:10px;padding:11px 14px}
+.ops-section td .order-id{white-space:nowrap}
+@media(max-width:900px){.ops-main{padding:20px 14px}.ops-toolbar label{flex:1 1 180px}.ops-section .product-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+@media(max-width:520px){.ops-section .product-grid{grid-template-columns:1fr}.ops-toolbar{align-items:stretch}.ops-toolbar label{min-width:100%}.ops-toolbar button{width:100%}}
+
+/* AUT kitchen feature additions — isolated to operations pages */
+.ops-stock-grid,.ops-request-list,.ops-timer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:13px;margin-top:18px}
+.ops-mini-card{background:#fff;border:1px solid #e9e2df;border-radius:15px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ops-mini-card strong{overflow-wrap:anywhere}.ops-mini-card p{margin:0;color:#65716b}
+.ops-mini-card label,.ops-suggest-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:750}
+.ops-mini-card input,.ops-suggest-form input,.ops-suggest-form textarea,.ops-suggest-form select,.ops-review-form input{padding:10px;border-radius:9px;border:1px solid #d7d5d0;min-width:0;max-width:100%;background:#fff}
+.ops-mini-card button,.ops-suggest-form button{border-radius:9px;padding:10px;border:0}
+.ops-alert{color:#8b183c;background:#fff0f1;padding:6px 9px;border-radius:9px;font-weight:800}
+.ops-neutral{color:#60716b;background:#edf2ef;padding:6px 9px;border-radius:9px}
+.ops-state{color:#800638;font-size:12px;font-weight:800}
+.ops-suggest-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px;background:#fff;border:1px solid #e7dfdc;padding:17px;border-radius:16px}
+.ops-suggest-form button{align-self:end}
+.ops-review-form{display:flex;gap:10px;flex-wrap:wrap}
+.ops-review-form button{border-radius:9px;padding:9px 13px}
+.ops-analytics-link{display:inline-block;padding:13px 17px;background:#073936;color:#fff;border-radius:10px;margin-top:15px;font-weight:800}
+#enable-order-alerts{padding:10px 15px;border:1px solid #800638;border-radius:10px;background:#800638;color:#fff;font-weight:700}
+.ops-mini-card>b{font-size:21px;color:#800638}
+[hidden]{display:none!important}
+@media(max-width:700px){.ops-stock-grid,.ops-request-list,.ops-timer-grid{grid-template-columns:1fr}.ops-suggest-form{grid-template-columns:1fr}}

@@ -18,3 +18,7 @@ jobs:
       - run: python -m pytest -q tests
       - run: python -m compileall -q .
       - run: node --check static/app.js
+      - run: node --check static/aut-premium.js
+      - run: node --check static/student-convenience.js
+      - run: node --check static/student-filters.js
+      - run: node --check static/operations-improved.js
